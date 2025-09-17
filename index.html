@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>EpicQuiz Student Login</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg: #0f1320;
+      --panel: #151a2a;
+      --text: #e8ecff;
+      --muted: #a9b1d6;
+      --brand: #5b8cff;
+      --border: #2b3352;
+      --focus: #9bb4ff;
+    }
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      max-width: 400px;
+      margin: auto;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    }
+    h2 { margin-top: 0; }
+    input, button {
+      width: 100%;
+      padding: 14px;
+      margin: 10px 0;
+      font-size: 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #1b2136;
+      color: var(--text);
+    }
+    input:focus {
+      border-color: var(--focus);
+      outline: none;
+    }
+    button {
+      background: var(--brand);
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      border: none;
+    }
+    button:hover {
+      background: #3a6fff;
+    }
+    .error {
+      color: crimson;
+      font-size: 14px;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Join EpicQuiz</h2>
+    <input id="email" placeholder="Email" type="email" />
+    <input id="password" placeholder="Password" type="password" />
+    <button onclick="signInEmail()">Sign in with Email</button>
+    <button onclick="signUpEmail()">Create Account</button>
+    <button onclick="signInGoogle()">Sign in with Google</button>
+    <div id="error" class="error"></div>
+  </div>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.5.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.5.2/firebase-auth-compat.js"></script>
+  <script>
+    // 🔧 Replace with your Firebase config
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    const classId = "demo-class"; // Replace with dynamic class ID if needed
+
+    function showError(msg) {
+      document.getElementById("error").textContent = msg;
+    }
+
+    async function writeRoster(user, nickname) {
+      const uid = user.uid;
+      const name = nickname || user.displayName || "Student";
+      await db.collection("classes").doc(classId).collection("rosters").doc(uid).set({
+        nickname: name,
+        joinedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+    }
+
+    async function signInEmail() {
+      const email = document.getElementById("email").value;
+      const pwd = document.getElementById("password").value;
+      const nickname = document.getElementById("nickname").value;
+      try {
+        const cred = await auth.signInWithEmailAndPassword(email, pwd);
+        if (!cred.user.displayName && nickname) {
+          await cred.user.updateProfile({ displayName: nickname });
+        }
+        await writeRoster(cred.user, nickname);
+        alert("Signed in!");
+      } catch (e) {
+        showError(e.message);
+      }
+    }
+
+    async function signUpEmail() {
+      const email = document.getElementById("email").value;
+      const pwd = document.getElementById("password").value;
+      const nickname = document.getElementById("nickname").value;
+      try {
+        const cred = await auth.createUserWithEmailAndPassword(email, pwd);
+        await cred.user.updateProfile({ displayName: nickname });
+        await writeRoster(cred.user, nickname);
+        alert("Account created!");
+      } catch (e) {
+        showError(e.message);
+      }
+    }
+
+    async function signInGoogle() {
+      const nickname = document.getElementById("nickname").value;
+      const provider = new firebase.auth.GoogleAuthProvider();
+      try {
+        const cred = await auth.signInWithPopup(provider);
+        if (!cred.user.displayName && nickname) {
+          await cred.user.updateProfile({ displayName: nickname });
+        }
+        await writeRoster(cred.user, nickname);
+        alert("Signed in with Google!");
+      } catch (e) {
+        showError(e.message);
+      }
+    }
+  </script>
+</body>
+</html>
